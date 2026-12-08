@@ -48,23 +48,32 @@
         </span>
       </div>
 
-      <div class="bg-white/75 rounded-2xl p-4 border border-purple-100">
-        <p class="text-xs text-purple-500 font-medium mb-1">目前互動題目</p>
-        <h2 id="aud-topic" class="text-lg font-bold text-gray-800 leading-snug">載入題目中...</h2>
+      <!-- 房間已失效／已刷新提示橫幅 -->
+      <div id="aud-expired-banner" style="display: none;" class="bg-amber-50/95 border border-amber-200 text-amber-800 rounded-2xl p-5 text-center space-y-2">
+        <div class="text-2xl">🔄</div>
+        <p class="text-sm font-bold">此互動場次已結束或已刷新</p>
+        <p class="text-xs text-amber-700 leading-relaxed">主持人已重新整理頁面並更新條碼，請重新掃描大螢幕上的最新 QR Code 參與！</p>
       </div>
 
-      <div id="aud-locked-banner" style="display: none;" class="bg-rose-50/95 border border-rose-200 text-rose-600 rounded-2xl p-4 text-center text-sm font-medium">
-        🔒 主持人目前已暫停（鎖定）作答，請稍候開放！
+      <div id="aud-active-area" class="space-y-5">
+        <div class="bg-white/75 rounded-2xl p-4 border border-purple-100">
+          <p class="text-xs text-purple-500 font-medium mb-1">目前互動題目</p>
+          <h2 id="aud-topic" class="text-lg font-bold text-gray-800 leading-snug">載入題目中...</h2>
+        </div>
+
+        <div id="aud-locked-banner" style="display: none;" class="bg-rose-50/95 border border-rose-200 text-rose-600 rounded-2xl p-4 text-center text-sm font-medium">
+          🔒 主持人目前已暫停（鎖定）作答，請稍候開放！
+        </div>
+
+        <form id="aud-form" class="space-y-3">
+          <div id="aud-inputs-container" class="space-y-2.5"></div>
+          <button type="submit" id="aud-submit-btn" class="w-full py-3.5 rounded-2xl font-bold text-white shadow-md transition active:scale-95 bg-gradient-to-r from-pink-400 via-purple-400 to-indigo-400 hover:opacity-95">
+            送出答案到大螢幕 ✨
+          </button>
+        </form>
+
+        <div id="aud-feedback" style="display: none;" class="text-center text-sm font-medium py-2.5 px-4 rounded-xl"></div>
       </div>
-
-      <form id="aud-form" class="space-y-3">
-        <div id="aud-inputs-container" class="space-y-2.5"></div>
-        <button type="submit" id="aud-submit-btn" class="w-full py-3.5 rounded-2xl font-bold text-white shadow-md transition active:scale-95 bg-gradient-to-r from-pink-400 via-purple-400 to-indigo-400 hover:opacity-95">
-          送出答案到大螢幕 ✨
-        </button>
-      </form>
-
-      <div id="aud-feedback" style="display: none;" class="text-center text-sm font-medium py-2.5 px-4 rounded-xl"></div>
     </div>
   </div>
 
@@ -242,7 +251,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getDatabase, ref, set, push, onValue, remove } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import { getDatabase, ref, set, push, get, onValue, remove, onDisconnect } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
     const cloudConfig = {
       apiKey: "AIzaSyCVIacONvAzKGHOJTOrhINKzsS6I-bSCy8",
@@ -265,9 +274,10 @@
     }
 
     const urlRoom = new URLSearchParams(window.location.search).get('r');
-    const ROOM_ID = window.__IS_AUDIENCE__ ? (urlRoom || "R-DEFAULT") : generateFreshRoomId();
+    const ROOM_ID = window.__IS_AUDIENCE__ ? (urlRoom || "") : generateFreshRoomId();
     const APP_ID = "macaron-wordcloud-live";
-    const BASE_PATH = `artifacts/${APP_ID}/public/data/${ROOM_ID}`;
+    const ROOT_DATA_PATH = `artifacts/${APP_ID}/public/data`;
+    const BASE_PATH = `${ROOT_DATA_PATH}/${ROOM_ID}`;
 
     const badgeEl = document.getElementById('room-code-badge');
     if (badgeEl) badgeEl.textContent = `#${ROOM_ID}`;
@@ -289,6 +299,7 @@
       limit: 3,
       multiSubmit: true,
       locked: false,
+      roomValid: true,
       deleteMode: false,
       palette: 'classic',
       wordsMap: {},
@@ -315,6 +326,24 @@
     function getAudienceUrl() {
       const base = window.location.origin + window.location.pathname;
       return `${base}?join=1&r=${encodeURIComponent(ROOM_ID)}`;
+    }
+
+    function setAudienceRoomExpired(expired) {
+      state.roomValid = !expired;
+      const expiredBanner = document.getElementById('aud-expired-banner');
+      const activeArea = document.getElementById('aud-active-area');
+      const statusEl = document.getElementById('aud-status');
+      if (expired) {
+        expiredBanner.style.display = 'block';
+        activeArea.style.display = 'none';
+        statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-500"></span>場次已結束';
+        statusEl.className = 'text-xs font-medium text-rose-600 flex items-center gap-1.5';
+      } else {
+        expiredBanner.style.display = 'none';
+        activeArea.style.display = 'block';
+        statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span>即時同步中';
+        statusEl.className = 'text-xs font-medium text-emerald-600 flex items-center gap-1.5';
+      }
     }
 
     function renderQRCodes() {
@@ -445,7 +474,6 @@
         const ctx = canvas.getContext("2d");
         ctx.scale(2, 2);
 
-        // 繪製馬卡龍漸層背景
         const grad = ctx.createLinearGradient(0, 0, exportWidth, exportHeight);
         grad.addColorStop(0, "#FFD6E7");
         grad.addColorStop(0.35, "#FFF3C4");
@@ -454,13 +482,11 @@
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, exportWidth, exportHeight);
 
-        // 繪製題目標題
         ctx.fillStyle = "#374151";
         ctx.font = "bold 32px 'Noto Sans TC', sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(state.topic, exportWidth / 2, 68);
 
-        // 繪製文字雲 SVG
         const offsetX = (exportWidth - width) / 2;
         ctx.drawImage(img, offsetX, 105, width, height);
         URL.revokeObjectURL(url);
@@ -479,12 +505,18 @@
       const okHtml = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span>即時同步中';
       document.getElementById('host-status').innerHTML = okHtml;
       document.getElementById('host-status').className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-50/90 text-emerald-600 font-medium flex items-center gap-1.5';
-      document.getElementById('aud-status').innerHTML = okHtml;
-      document.getElementById('aud-status').className = 'text-xs font-medium text-emerald-600 flex items-center gap-1.5';
 
-      // 主持人端啟動時初始化全新的乾淨房間資料
       if (!window.__IS_AUDIENCE__) {
+        // 主持人端：清除上一個舊房間資料，並將全域 activeRoomId 設為本次新房間
+        const prevSnap = await get(ref(db, `${ROOT_DATA_PATH}/activeRoomId`));
+        const prevRoomId = prevSnap.val();
+        if (prevRoomId && prevRoomId !== ROOM_ID) {
+          await remove(ref(db, `${ROOT_DATA_PATH}/${prevRoomId}`));
+        }
+
+        await set(ref(db, `${ROOT_DATA_PATH}/activeRoomId`), ROOM_ID);
         await set(ref(db, BASE_PATH), {
+          active: true,
           settings: {
             topic: state.topic,
             limit: state.limit,
@@ -494,44 +526,18 @@
           words: {},
           inbox: null
         });
-      }
 
-      // 監聽房間設定
-      onValue(ref(db, `${BASE_PATH}/settings`), (snap) => {
-        const val = snap.val();
-        if (!val) return;
-        state.topic = val.topic || state.topic;
-        state.limit = Number(val.limit) || 3;
-        state.multiSubmit = val.multiSubmit !== false;
-        state.locked = Boolean(val.locked);
+        // 當主持人重新整理或關閉頁面時，自動將本房間標記為已失效
+        onDisconnect(ref(db, `${BASE_PATH}/active`)).set(false);
+        onDisconnect(ref(db, `${ROOT_DATA_PATH}/activeRoomId`)).set(null);
 
-        // 更新主持人 UI
-        document.getElementById('topic-input').value = state.topic;
-        document.getElementById('canvas-topic-title').textContent = state.topic;
-        document.getElementById('limit-select').value = String(state.limit);
-        document.getElementById('multi-submit-select').value = String(state.multiSubmit);
-        const lockBtn = document.getElementById('lock-room-btn');
-        lockBtn.textContent = state.locked ? '🔒 房間已鎖定' : '🔓 開放作答中';
-        lockBtn.className = state.locked
-          ? 'text-xs px-3 py-1.5 rounded-xl bg-rose-100 text-rose-700 font-bold transition'
-          : 'text-xs px-3 py-1.5 rounded-xl bg-purple-100/90 text-purple-700 hover:bg-purple-200 font-medium transition';
+        // 監聽詞彙統計
+        onValue(ref(db, `${BASE_PATH}/words`), (snap) => {
+          state.wordsMap = snap.val() || {};
+          renderWordCloud();
+        });
 
-        // 更新觀眾端 UI
-        document.getElementById('aud-topic').textContent = state.topic;
-        renderAudienceInputs(state.limit);
-        document.getElementById('aud-locked-banner').style.display = state.locked ? 'block' : 'none';
-        document.getElementById('aud-submit-btn').disabled = state.locked;
-        document.getElementById('aud-submit-btn').style.opacity = state.locked ? '0.5' : '1';
-      });
-
-      // 監聽詞彙統計
-      onValue(ref(db, `${BASE_PATH}/words`), (snap) => {
-        state.wordsMap = snap.val() || {};
-        if (!window.__IS_AUDIENCE__) renderWordCloud();
-      });
-
-      // 監聽新送出的詞彙佇列（由主持人端統一過濾與彙整）
-      if (!window.__IS_AUDIENCE__) {
+        // 監聽新送出的詞彙佇列
         onValue(ref(db, `${BASE_PATH}/inbox`), async (snap) => {
           const inbox = snap.val();
           if (!inbox) return;
@@ -553,6 +559,42 @@
             await set(ref(db, `${BASE_PATH}/words`), nextMap);
           }
         });
+      } else {
+        // 觀眾端：若網址無房間參數，直接判定場次無效
+        if (!ROOM_ID) {
+          setAudienceRoomExpired(true);
+          return;
+        }
+
+        // 監聽房間是否存在與 active 狀態（只要主持人刷新或離開，立即封鎖作答）
+        onValue(ref(db, BASE_PATH), (snap) => {
+          const roomData = snap.val();
+          if (!roomData || roomData.active !== true || !roomData.settings) {
+            setAudienceRoomExpired(true);
+            return;
+          }
+
+          setAudienceRoomExpired(false);
+          const val = roomData.settings;
+          state.topic = val.topic || state.topic;
+          state.limit = Number(val.limit) || 3;
+          state.multiSubmit = val.multiSubmit !== false;
+          state.locked = Boolean(val.locked);
+
+          document.getElementById('aud-topic').textContent = state.topic;
+          renderAudienceInputs(state.limit);
+          document.getElementById('aud-locked-banner').style.display = state.locked ? 'block' : 'none';
+          document.getElementById('aud-submit-btn').disabled = state.locked;
+          document.getElementById('aud-submit-btn').style.opacity = state.locked ? '0.5' : '1';
+        });
+
+        // 雙重保險：監聽全域 activeRoomId，若已切換至新房間也立即封鎖舊頁面作答
+        onValue(ref(db, `${ROOT_DATA_PATH}/activeRoomId`), (snap) => {
+          const currentActiveId = snap.val();
+          if (currentActiveId !== ROOM_ID) {
+            setAudienceRoomExpired(true);
+          }
+        });
       }
     }).catch((err) => {
       document.getElementById('host-status').textContent = '連線異常，請重新整理';
@@ -563,7 +605,19 @@
     // 觀眾送出表單
     document.getElementById('aud-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!state.roomValid) {
+        setAudienceRoomExpired(true);
+        return;
+      }
       if (state.locked) return;
+
+      // 送出前再次即時確認房間是否仍為有效狀態
+      const activeSnap = await get(ref(db, `${BASE_PATH}/active`));
+      if (activeSnap.val() !== true) {
+        setAudienceRoomExpired(true);
+        return;
+      }
+
       if (!state.multiSubmit && localStorage.getItem(`submitted_${ROOM_ID}`) === '1') {
         const fb = document.getElementById('aud-feedback');
         fb.textContent = '主持人設定每台裝置僅限送出一次喔！';
@@ -617,8 +671,12 @@
       syncSettingsToCloud();
     });
 
-    document.getElementById('lock-room-btn').addEventListener('click', () => {
+    document.getElementById('lock-room-btn').addEventListener('click', (e) => {
       state.locked = !state.locked;
+      e.target.textContent = state.locked ? '🔒 房間已鎖定' : '🔓 開放作答中';
+      e.target.className = state.locked
+        ? 'text-xs px-3 py-1.5 rounded-xl bg-rose-100 text-rose-700 font-bold transition'
+        : 'text-xs px-3 py-1.5 rounded-xl bg-purple-100/90 text-purple-700 hover:bg-purple-200 font-medium transition';
       syncSettingsToCloud();
     });
 
