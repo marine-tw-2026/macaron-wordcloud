@@ -12,25 +12,27 @@
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
     body {
       font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
-      background: linear-gradient(135deg, #FFF5F7 0%, #FFFBEB 48%, #F0FDF4 100%);
+      background: linear-gradient(135deg, #FFD6E7 0%, #FFF3C4 35%, #D1FAE5 70%, #E9D5FF 100%);
+      background-attachment: fixed;
       min-height: 100vh;
       margin: 0;
       overflow-x: hidden;
       color: #4A4453;
     }
     .glass-panel {
-      background: rgba(255, 255, 255, 0.78);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.9);
+      background: rgba(255, 255, 255, 0.65);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.85);
     }
     .word-item {
       cursor: pointer;
-      transition: transform 0.25s ease, opacity 0.25s ease;
       user-select: none;
+      transition: opacity 0.2s ease, filter 0.2s ease;
     }
     .word-item:hover {
-      transform: scale(1.08);
+      opacity: 0.82;
+      filter: drop-shadow(0 3px 8px rgba(167, 139, 250, 0.45));
     }
   </style>
 </head>
@@ -40,18 +42,18 @@
   <div id="audience-view" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto flex flex-col items-center justify-center p-5">
     <div class="w-full max-w-md glass-panel rounded-3xl shadow-xl p-6 space-y-5">
       <div class="flex items-center justify-between">
-        <span class="text-xs font-bold tracking-wider uppercase px-3 py-1 rounded-full bg-pink-100 text-pink-600">觀眾作答端</span>
+        <span class="text-xs font-bold tracking-wider uppercase px-3 py-1 rounded-full bg-pink-100/90 text-pink-600">觀眾作答端</span>
         <span id="aud-status" class="text-xs font-medium text-amber-600 flex items-center gap-1.5">
           <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>連線中...
         </span>
       </div>
 
-      <div class="bg-white/80 rounded-2xl p-4 border border-purple-100">
-        <p class="text-xs text-purple-400 font-medium mb-1">目前互動題目</p>
+      <div class="bg-white/75 rounded-2xl p-4 border border-purple-100">
+        <p class="text-xs text-purple-500 font-medium mb-1">目前互動題目</p>
         <h2 id="aud-topic" class="text-lg font-bold text-gray-800 leading-snug">載入題目中...</h2>
       </div>
 
-      <div id="aud-locked-banner" style="display: none;" class="bg-rose-50 border border-rose-200 text-rose-600 rounded-2xl p-4 text-center text-sm font-medium">
+      <div id="aud-locked-banner" style="display: none;" class="bg-rose-50/95 border border-rose-200 text-rose-600 rounded-2xl p-4 text-center text-sm font-medium">
         🔒 主持人目前已暫停（鎖定）作答，請稍候開放！
       </div>
 
@@ -69,27 +71,30 @@
   <!-- ==================== 主持人主畫面 ==================== -->
   <div id="host-view" class="flex-1 flex flex-col w-full h-full overflow-hidden">
     <!-- 頂部極簡導覽列 -->
-    <header class="h-14 px-4 glass-panel border-b border-purple-100/60 flex items-center justify-between shrink-0 z-20">
+    <header class="h-14 px-4 glass-panel border-b border-white/70 flex items-center justify-between shrink-0 z-20">
       <div class="flex items-center gap-3">
-        <button id="toggle-sidebar-btn" class="p-2 rounded-xl hover:bg-purple-50 text-purple-600 transition" title="收合／展開設定欄">
+        <button id="toggle-sidebar-btn" class="p-2 rounded-xl hover:bg-white/60 text-purple-600 transition" title="收合／展開設定欄">
           ☰
         </button>
         <h1 class="font-bold text-base md:text-lg bg-gradient-to-r from-pink-500 via-purple-500 to-teal-500 bg-clip-text text-transparent">
           Macaron Cloud
         </h1>
-        <span id="host-status" class="text-xs px-2.5 py-1 rounded-full bg-amber-50 text-amber-600 font-medium flex items-center gap-1.5">
+        <span id="host-status" class="text-xs px-2.5 py-1 rounded-full bg-amber-50/90 text-amber-600 font-medium flex items-center gap-1.5">
           <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>連線中...
         </span>
       </div>
 
       <div class="flex items-center gap-2">
+        <button id="download-img-btn" class="text-xs px-3 py-1.5 rounded-xl bg-teal-50/90 border border-teal-200 text-teal-700 hover:bg-teal-100 font-medium transition">
+          📥 下載圖片
+        </button>
         <button id="delete-mode-btn" class="text-xs px-3 py-1.5 rounded-xl border border-rose-200 bg-white/80 text-rose-600 hover:bg-rose-50 font-medium transition">
           點擊刪除：關閉
         </button>
-        <button id="lock-room-btn" class="text-xs px-3 py-1.5 rounded-xl bg-purple-100 text-purple-700 hover:bg-purple-200 font-medium transition">
+        <button id="lock-room-btn" class="text-xs px-3 py-1.5 rounded-xl bg-purple-100/90 text-purple-700 hover:bg-purple-200 font-medium transition">
           🔓 開放作答中
         </button>
-        <button id="fullscreen-btn" class="text-xs px-3 py-1.5 rounded-xl bg-white/80 border border-gray-200 text-gray-600 hover:bg-gray-50 font-medium transition hidden sm:inline-block">
+        <button id="fullscreen-btn" class="text-xs px-3 py-1.5 rounded-xl bg-white/80 border border-white text-gray-600 hover:bg-white font-medium transition hidden sm:inline-block">
           全螢幕
         </button>
       </div>
@@ -98,11 +103,14 @@
     <!-- 主內容區 -->
     <div class="flex-1 flex overflow-hidden relative">
       <!-- 左側可收合控制欄 -->
-      <aside id="sidebar" class="w-80 glass-panel border-r border-purple-100/60 p-4 overflow-y-auto shrink-0 space-y-3 transition-all duration-300 z-10">
+      <aside id="sidebar" class="w-80 glass-panel border-r border-white/70 p-4 overflow-y-auto shrink-0 space-y-3 transition-all duration-300 z-10">
         <!-- QR Code 掃碼卡片 -->
-        <div class="bg-white/90 rounded-2xl p-4 shadow-sm border border-pink-100 text-center space-y-2.5">
-          <p class="text-xs font-bold text-pink-500 tracking-wide">📱 觀眾手機掃描加入</p>
-          <div id="qrcode-box" class="flex justify-center p-2 bg-white rounded-xl mx-auto w-fit border border-gray-100"></div>
+        <div class="bg-white/80 rounded-2xl p-4 shadow-sm border border-white text-center space-y-2.5">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-bold text-pink-500 tracking-wide">📱 觀眾掃描加入</span>
+            <span id="room-code-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-purple-50 text-purple-500"></span>
+          </div>
+          <div id="qrcode-box" class="flex justify-center p-2.5 bg-white rounded-xl mx-auto w-fit border border-pink-100"></div>
           <div class="flex gap-2 justify-center pt-1">
             <button id="copy-link-btn" class="text-xs px-3 py-1.5 rounded-lg bg-pink-50 text-pink-600 hover:bg-pink-100 font-medium transition">
               複製連結
@@ -114,20 +122,20 @@
         </div>
 
         <!-- 手風琴 1：題目與規則 -->
-        <details open class="bg-white/80 rounded-2xl border border-purple-100 overflow-hidden">
+        <details open class="bg-white/75 rounded-2xl border border-white overflow-hidden">
           <summary class="px-4 py-3 text-sm font-bold text-gray-700 cursor-pointer select-none flex justify-between items-center">
             <span>🎯 題目與作答規則</span>
             <span class="text-xs text-gray-400">▼</span>
           </summary>
-          <div class="px-4 pb-4 pt-1 space-y-3 border-t border-purple-50 text-sm">
+          <div class="px-4 pb-4 pt-1 space-y-3 border-t border-purple-50/70 text-sm">
             <div>
               <label class="block text-xs text-gray-500 mb-1">互動主題題目</label>
-              <input id="topic-input" type="text" value="用三個詞形容你現在的心情？" class="w-full px-3 py-2 rounded-xl border border-purple-100 bg-white text-sm focus:outline-none focus:border-purple-400" />
+              <input id="topic-input" type="text" value="用三個詞形容你現在的心情？" class="w-full px-3 py-2 rounded-xl border border-purple-100 bg-white/90 text-sm focus:outline-none focus:border-purple-400" />
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="block text-xs text-gray-500 mb-1">單次回答數量</label>
-                <select id="limit-select" class="w-full px-2.5 py-2 rounded-xl border border-purple-100 bg-white text-sm">
+                <select id="limit-select" class="w-full px-2.5 py-2 rounded-xl border border-purple-100 bg-white/90 text-sm">
                   <option value="1">1 個答案</option>
                   <option value="2">2 個答案</option>
                   <option value="3" selected>3 個答案</option>
@@ -138,7 +146,7 @@
               </div>
               <div>
                 <label class="block text-xs text-gray-500 mb-1">多次送出</label>
-                <select id="multi-submit-select" class="w-full px-2.5 py-2 rounded-xl border border-purple-100 bg-white text-sm">
+                <select id="multi-submit-select" class="w-full px-2.5 py-2 rounded-xl border border-purple-100 bg-white/90 text-sm">
                   <option value="true" selected>開放多次</option>
                   <option value="false">限填一次</option>
                 </select>
@@ -148,28 +156,28 @@
         </details>
 
         <!-- 手風琴 2：敏感詞過濾 -->
-        <details class="bg-white/80 rounded-2xl border border-purple-100 overflow-hidden">
+        <details class="bg-white/75 rounded-2xl border border-white overflow-hidden">
           <summary class="px-4 py-3 text-sm font-bold text-gray-700 cursor-pointer select-none flex justify-between items-center">
             <span>🛡️ 敏感詞過濾器</span>
             <span class="text-xs text-gray-400">▼</span>
           </summary>
-          <div class="px-4 pb-4 pt-1 space-y-2.5 border-t border-purple-50 text-xs">
+          <div class="px-4 pb-4 pt-1 space-y-2.5 border-t border-purple-50/70 text-xs">
             <label class="flex items-center gap-2 cursor-pointer">
               <input id="filter-toggle" type="checkbox" checked class="rounded text-purple-500" />
               <span class="text-gray-700 font-medium">啟用自動攔截不雅字眼</span>
             </label>
-            <textarea id="bad-words-input" rows="3" class="w-full p-2 rounded-xl border border-purple-100 bg-white text-xs" placeholder="以逗號分隔自訂過濾詞..."></textarea>
+            <textarea id="bad-words-input" rows="3" class="w-full p-2 rounded-xl border border-purple-100 bg-white/90 text-xs" placeholder="以逗號分隔自訂過濾詞..."></textarea>
           </div>
         </details>
 
         <!-- 手風琴 3：色系與清空 -->
-        <details class="bg-white/80 rounded-2xl border border-purple-100 overflow-hidden">
+        <details class="bg-white/75 rounded-2xl border border-white overflow-hidden">
           <summary class="px-4 py-3 text-sm font-bold text-gray-700 cursor-pointer select-none flex justify-between items-center">
             <span>🎨 外觀與畫布管理</span>
             <span class="text-xs text-gray-400">▼</span>
           </summary>
-          <div class="px-4 pb-4 pt-2 space-y-2.5 border-t border-purple-50 text-xs">
-            <select id="palette-select" class="w-full px-3 py-2 rounded-xl border border-purple-100 bg-white text-sm">
+          <div class="px-4 pb-4 pt-2 space-y-2.5 border-t border-purple-50/70 text-xs">
+            <select id="palette-select" class="w-full px-3 py-2 rounded-xl border border-purple-100 bg-white/90 text-sm">
               <option value="classic">馬卡龍經典綜合</option>
               <option value="berry">莓果水蜜桃</option>
               <option value="mint">薄荷蘇打汽水</option>
@@ -184,11 +192,11 @@
 
       <!-- 右側文字雲主畫布 -->
       <main class="flex-1 flex flex-col items-center justify-between p-4 md:p-6 overflow-hidden relative">
-        <div class="text-center z-10 max-w-3xl px-4">
+        <div class="text-center z-10 max-w-3xl px-6 py-2.5 rounded-2xl bg-white/45 backdrop-blur-sm border border-white/60 shadow-sm">
           <h2 id="canvas-topic-title" class="text-xl md:text-3xl font-bold text-gray-800 tracking-tight">
             用三個詞形容你現在的心情？
           </h2>
-          <p id="word-count-badge" class="text-xs text-purple-500 font-medium mt-1">目前共收集 0 則詞彙</p>
+          <p id="word-count-badge" class="text-xs text-purple-600 font-medium mt-1">目前共收集 0 則詞彙</p>
         </div>
 
         <div id="cloud-container" class="w-full flex-1 flex items-center justify-center overflow-hidden">
@@ -211,7 +219,7 @@
   <!-- 懸浮提示 -->
   <div id="toast" style="display: none;" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-gray-800/90 text-white text-xs font-medium shadow-lg"></div>
 
-  <!-- 0 延遲判斷觀眾端或主持人端（不等待外部 Firebase 腳本） -->
+  <!-- 0 延遲判斷觀眾端或主持人端（不等待外部腳本） -->
   <script>
     (function () {
       const params = new URLSearchParams(window.location.search);
@@ -230,13 +238,13 @@
     })();
   </script>
 
-  <!-- Firebase Realtime Database 連線邏輯 -->
+  <!-- 即時資料庫連線邏輯 -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getDatabase, ref, set, push, onValue, remove } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
-    const firebaseConfig = {
+    const cloudConfig = {
       apiKey: "AIzaSyCVIacONvAzKGHOJTOrhINKzsS6I-bSCy8",
       authDomain: "macaron-cloud.firebaseapp.com",
       databaseURL: "https://macaron-cloud-default-rtdb.asia-southeast1.firebasedatabase.app",
@@ -246,19 +254,29 @@
       appId: "1:1056914858037:web:cf1c32544429db33e1917c"
     };
 
-    const app = initializeApp(firebaseConfig);
+    const app = initializeApp(cloudConfig);
     const auth = getAuth(app);
     const db = getDatabase(app);
 
+    // 主持人每次重新載入皆生成全新隨機房間代碼，確保紀錄與條碼刷新
+    function generateFreshRoomId() {
+      const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
+      return `R-${rand}`;
+    }
+
+    const urlRoom = new URLSearchParams(window.location.search).get('r');
+    const ROOM_ID = window.__IS_AUDIENCE__ ? (urlRoom || "R-DEFAULT") : generateFreshRoomId();
     const APP_ID = "macaron-wordcloud-live";
-    const ROOM_ID = new URLSearchParams(window.location.search).get('r') || "main-room";
     const BASE_PATH = `artifacts/${APP_ID}/public/data/${ROOM_ID}`;
 
+    const badgeEl = document.getElementById('room-code-badge');
+    if (badgeEl) badgeEl.textContent = `#${ROOM_ID}`;
+
     const PALETTES = {
-      classic: ['#F472B6', '#A78BFA', '#34D399', '#FBBF24', '#60A5FA', '#FB923C'],
-      berry: ['#EC4899', '#F43F5E', '#FB7185', '#E879F9', '#C084FC'],
-      mint: ['#10B981', '#14B8A6', '#06B6D4', '#38BDF8', '#818CF8'],
-      lavender: ['#8B5CF6', '#A855F7', '#D946EF', '#EC4899', '#6366F1']
+      classic: ['#EC4899', '#8B5CF6', '#10B981', '#F59E0B', '#3B82F6', '#F97316'],
+      berry: ['#DB2777', '#E11D48', '#F43F5E', '#C026D3', '#9333EA'],
+      mint: ['#059669', '#0D9488', '#0284C7', '#2563EB', '#4F46E5'],
+      lavender: ['#7C3AED', '#9333EA', '#C026D3', '#DB2777', '#4F46E5']
     };
 
     const DEFAULT_BAD_WORDS = [
@@ -349,7 +367,7 @@
       const minVal = Math.min(...entries.map(([, v]) => v));
       const sizeScale = d3.scaleLinear()
         .domain([minVal, maxVal === minVal ? maxVal + 1 : maxVal])
-        .range([24, Math.min(width, height) / 5.5]);
+        .range([26, Math.min(width, height) / 5.2]);
 
       const colors = PALETTES[state.palette] || PALETTES.classic;
       const wordsData = entries.map(([text, count], idx) => ({
@@ -362,8 +380,8 @@
       d3.layout.cloud()
         .size([width, height])
         .words(wordsData)
-        .padding(10)
-        .rotate(() => (Math.random() > 0.75 ? (Math.random() > 0.5 ? 12 : -12) : 0))
+        .padding(12)
+        .rotate(() => (Math.random() > 0.78 ? (Math.random() > 0.5 ? 10 : -10) : 0))
         .font("Noto Sans TC")
         .fontWeight("700")
         .fontSize(d => d.size)
@@ -382,6 +400,7 @@
           .append("text")
           .attr("class", "word-item")
           .style("font-size", d => `${d.size}px`)
+          .style("font-family", "'Noto Sans TC', sans-serif")
           .style("font-weight", "700")
           .style("fill", d => d.color)
           .attr("text-anchor", "middle")
@@ -400,28 +419,87 @@
       }
     }
 
-    // 啟動匿名登入並同步 Firebase
-    signInAnonymously(auth).then(() => {
-      const okHtml = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span>Firebase 已連線';
+    // 下載目前文字雲為高解析度 PNG 圖片
+    function downloadWordCloudImage() {
+      const svgEl = document.getElementById('word-cloud-svg');
+      const container = document.getElementById('cloud-container');
+      const width = container.clientWidth || 1200;
+      const height = container.clientHeight || 750;
+      const exportWidth = Math.max(width, 1200);
+      const exportHeight = Math.max(height + 140, 800);
+
+      const clonedSvg = svgEl.cloneNode(true);
+      clonedSvg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      clonedSvg.setAttribute("width", width);
+      clonedSvg.setAttribute("height", height);
+
+      const svgData = new XMLSerializer().serializeToString(clonedSvg);
+      const svgBlob = new Blob([svgData], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(svgBlob);
+
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = exportWidth * 2;
+        canvas.height = exportHeight * 2;
+        const ctx = canvas.getContext("2d");
+        ctx.scale(2, 2);
+
+        // 繪製馬卡龍漸層背景
+        const grad = ctx.createLinearGradient(0, 0, exportWidth, exportHeight);
+        grad.addColorStop(0, "#FFD6E7");
+        grad.addColorStop(0.35, "#FFF3C4");
+        grad.addColorStop(0.7, "#D1FAE5");
+        grad.addColorStop(1, "#E9D5FF");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, exportWidth, exportHeight);
+
+        // 繪製題目標題
+        ctx.fillStyle = "#374151";
+        ctx.font = "bold 32px 'Noto Sans TC', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(state.topic, exportWidth / 2, 68);
+
+        // 繪製文字雲 SVG
+        const offsetX = (exportWidth - width) / 2;
+        ctx.drawImage(img, offsetX, 105, width, height);
+        URL.revokeObjectURL(url);
+
+        const link = document.createElement("a");
+        link.download = `macaron-wordcloud-${ROOM_ID}.png`;
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+        showToast("已下載文字雲圖片 🎉");
+      };
+      img.src = url;
+    }
+
+    // 啟動匿名登入並同步雲端狀態（不顯示任何資料庫品牌名稱）
+    signInAnonymously(auth).then(async () => {
+      const okHtml = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span>即時同步中';
       document.getElementById('host-status').innerHTML = okHtml;
-      document.getElementById('host-status').className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-600 font-medium flex items-center gap-1.5';
+      document.getElementById('host-status').className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-50/90 text-emerald-600 font-medium flex items-center gap-1.5';
       document.getElementById('aud-status').innerHTML = okHtml;
       document.getElementById('aud-status').className = 'text-xs font-medium text-emerald-600 flex items-center gap-1.5';
+
+      // 主持人端啟動時初始化全新的乾淨房間資料
+      if (!window.__IS_AUDIENCE__) {
+        await set(ref(db, BASE_PATH), {
+          settings: {
+            topic: state.topic,
+            limit: state.limit,
+            multiSubmit: state.multiSubmit,
+            locked: state.locked
+          },
+          words: {},
+          inbox: null
+        });
+      }
 
       // 監聽房間設定
       onValue(ref(db, `${BASE_PATH}/settings`), (snap) => {
         const val = snap.val();
-        if (!val) {
-          if (!window.__IS_AUDIENCE__) {
-            set(ref(db, `${BASE_PATH}/settings`), {
-              topic: state.topic,
-              limit: state.limit,
-              multiSubmit: state.multiSubmit,
-              locked: state.locked
-            });
-          }
-          return;
-        }
+        if (!val) return;
         state.topic = val.topic || state.topic;
         state.limit = Number(val.limit) || 3;
         state.multiSubmit = val.multiSubmit !== false;
@@ -436,7 +514,7 @@
         lockBtn.textContent = state.locked ? '🔒 房間已鎖定' : '🔓 開放作答中';
         lockBtn.className = state.locked
           ? 'text-xs px-3 py-1.5 rounded-xl bg-rose-100 text-rose-700 font-bold transition'
-          : 'text-xs px-3 py-1.5 rounded-xl bg-purple-100 text-purple-700 hover:bg-purple-200 font-medium transition';
+          : 'text-xs px-3 py-1.5 rounded-xl bg-purple-100/90 text-purple-700 hover:bg-purple-200 font-medium transition';
 
         // 更新觀眾端 UI
         document.getElementById('aud-topic').textContent = state.topic;
@@ -477,8 +555,8 @@
         });
       }
     }).catch((err) => {
-      document.getElementById('host-status').textContent = '連線失敗，請檢查匿名登入';
-      document.getElementById('aud-status').textContent = '連線失敗';
+      document.getElementById('host-status').textContent = '連線異常，請重新整理';
+      document.getElementById('aud-status').textContent = '連線異常';
       console.error(err);
     });
 
@@ -514,7 +592,7 @@
     });
 
     // 主持人設定事件綁定
-    function syncSettingsToFirebase() {
+    function syncSettingsToCloud() {
       set(ref(db, `${BASE_PATH}/settings`), {
         topic: state.topic,
         limit: state.limit,
@@ -526,23 +604,25 @@
     document.getElementById('topic-input').addEventListener('input', (e) => {
       state.topic = e.target.value;
       document.getElementById('canvas-topic-title').textContent = state.topic;
-      syncSettingsToFirebase();
+      syncSettingsToCloud();
     });
 
     document.getElementById('limit-select').addEventListener('change', (e) => {
       state.limit = Number(e.target.value);
-      syncSettingsToFirebase();
+      syncSettingsToCloud();
     });
 
     document.getElementById('multi-submit-select').addEventListener('change', (e) => {
       state.multiSubmit = e.target.value === 'true';
-      syncSettingsToFirebase();
+      syncSettingsToCloud();
     });
 
     document.getElementById('lock-room-btn').addEventListener('click', () => {
       state.locked = !state.locked;
-      syncSettingsToFirebase();
+      syncSettingsToCloud();
     });
+
+    document.getElementById('download-img-btn').addEventListener('click', downloadWordCloudImage);
 
     document.getElementById('delete-mode-btn').addEventListener('click', (e) => {
       state.deleteMode = !state.deleteMode;
