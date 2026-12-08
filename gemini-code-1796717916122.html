@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Macaron Cloud｜馬卡龍互動文字雲</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/d3-cloud/1.2.7/d3.layout.cloud.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+    body {
+      font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(135deg, #FFF5F7 0%, #FFFBEB 48%, #F0FDF4 100%);
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+      color: #4A4453;
+    }
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+    }
+    .word-item {
+      cursor: pointer;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+      user-select: none;
+    }
+    .word-item:hover {
+      transform: scale(1.08);
+    }
+  </style>
+</head>
+<body class="w-screen h-screen overflow-hidden flex flex-col">
+
+  <!-- ==================== 觀眾手機作答畫面 ==================== -->
+  <div id="audience-view" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto flex flex-col items-center justify-center p-5">
+    <div class="w-full max-w-md glass-panel rounded-3xl shadow-xl p-6 space-y-5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold tracking-wider uppercase px-3 py-1 rounded-full bg-pink-100 text-pink-600">觀眾作答端</span>
+        <span id="aud-status" class="text-xs font-medium text-amber-600 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>連線中...
+        </span>
+      </div>
+
+      <div class="bg-white/80 rounded-2xl p-4 border border-purple-100">
+        <p class="text-xs text-purple-400 font-medium mb-1">目前互動題目</p>
+        <h2 id="aud-topic" class="text-lg font-bold text-gray-800 leading-snug">載入題目中...</h2>
+      </div>
+
+      <div id="aud-locked-banner" style="display: none;" class="bg-rose-50 border border-rose-200 text-rose-600 rounded-2xl p-4 text-center text-sm font-medium">
+        🔒 主持人目前已暫停（鎖定）作答，請稍候開放！
+      </div>
+
+      <form id="aud-form" class="space-y-3">
+        <div id="aud-inputs-container" class="space-y-2.5"></div>
+        <button type="submit" id="aud-submit-btn" class="w-full py-3.5 rounded-2xl font-bold text-white shadow-md transition active:scale-95 bg-gradient-to-r from-pink-400 via-purple-400 to-indigo-400 hover:opacity-95">
+          送出答案到大螢幕 ✨
+        </button>
+      </form>
+
+      <div id="aud-feedback" style="display: none;" class="text-center text-sm font-medium py-2.5 px-4 rounded-xl"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 主持人主畫面 ==================== -->
+  <div id="host-view" class="flex-1 flex flex-col w-full h-full overflow-hidden">
+    <!-- 頂部極簡導覽列 -->
+    <header class="h-14 px-4 glass-panel border-b border-purple-100/60 flex items-center justify-between shrink-0 z-20">
+      <div class="flex items-center gap-3">
+        <button id="toggle-sidebar-btn" class="p-2 rounded-xl hover:bg-purple-50 text-purple-600 transition" title="收合／展開設定欄">
+          ☰
+        </button>
+        <h1 class="font-bold text-base md:text-lg bg-gradient-to-r from-pink-500 via-purple-500 to-teal-500 bg-clip-text text-transparent">
+          Macaron Cloud
+        </h1>
+        <span id="host-status" class="text-xs px-2.5 py-1 rounded-full bg-amber-50 text-amber-600 font-medium flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>連線中...
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="delete-mode-btn" class="text-xs px-3 py-1.5 rounded-xl border border-rose-200 bg-white/80 text-rose-600 hover:bg-rose-50 font-medium transition">
+          點擊刪除：關閉
+        </button>
+        <button id="lock-room-btn" class="text-xs px-3 py-1.5 rounded-xl bg-purple-100 text-purple-700 hover:bg-purple-200 font-medium transition">
+          🔓 開放作答中
+        </button>
+        <button id="fullscreen-btn" class="text-xs px-3 py-1.5 rounded-xl bg-white/80 border border-gray-200 text-gray-600 hover:bg-gray-50 font-medium transition hidden sm:inline-block">
+          全螢幕
+        </button>
+      </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <div class="flex-1 flex overflow-hidden relative">
+      <!-- 左側可收合控制欄 -->
+      <aside id="sidebar" class="w-80 glass-panel border-r border-purple-100/60 p-4 overflow-y-auto shrink-0 space-y-3 transition-all duration-300 z-10">
+        <!-- QR Code 掃碼卡片 -->
+        <div class="bg-white/90 rounded-2xl p-4 shadow-sm border border-pink-100 text-center space-y-2.5">
+          <p class="text-xs font-bold text-pink-500 tracking-wide">📱 觀眾手機掃描加入</p>
+          <div id="qrcode-box" class="flex justify-center p-2 bg-white rounded-xl mx-auto w-fit border border-gray-100"></div>
+          <div class="flex gap-2 justify-center pt-1">
+            <button id="copy-link-btn" class="text-xs px-3 py-1.5 rounded-lg bg-pink-50 text-pink-600 hover:bg-pink-100 font-medium transition">
+              複製連結
+            </button>
+            <button id="zoom-qr-btn" class="text-xs px-3 py-1.5 rounded-lg bg-purple-50 text-purple-600 hover:bg-purple-100 font-medium transition">
+              放大條碼
+            </button>
+          </div>
+        </div>
+
+        <!-- 手風琴 1：題目與規則 -->
+        <details open class="bg-white/80 rounded-2xl border border-purple-100 overflow-hidden">
+          <summary class="px-4 py-3 text-sm font-bold text-gray-700 cursor-pointer select-none flex justify-between items-center">
+            <span>🎯 題目與作答規則</span>
+            <span class="text-xs text-gray-400">▼</span>
+          </summary>
+          <div class="px-4 pb-4 pt-1 space-y-3 border-t border-purple-50 text-sm">
+            <div>
+              <label class="block text-xs text-gray-500 mb-1">互動主題題目</label>
+              <input id="topic-input" type="text" value="用三個詞形容你現在的心情？" class="w-full px-3 py-2 rounded-xl border border-purple-100 bg-white text-sm focus:outline-none focus:border-purple-400" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">單次回答數量</label>
+                <select id="limit-select" class="w-full px-2.5 py-2 rounded-xl border border-purple-100 bg-white text-sm">
+                  <option value="1">1 個答案</option>
+                  <option value="2">2 個答案</option>
+                  <option value="3" selected>3 個答案</option>
+                  <option value="4">4 個答案</option>
+                  <option value="5">5 個答案</option>
+                  <option value="6">6 個答案</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">多次送出</label>
+                <select id="multi-submit-select" class="w-full px-2.5 py-2 rounded-xl border border-purple-100 bg-white text-sm">
+                  <option value="true" selected>開放多次</option>
+                  <option value="false">限填一次</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <!-- 手風琴 2：敏感詞過濾 -->
+        <details class="bg-white/80 rounded-2xl border border-purple-100 overflow-hidden">
+          <summary class="px-4 py-3 text-sm font-bold text-gray-700 cursor-pointer select-none flex justify-between items-center">
+            <span>🛡️ 敏感詞過濾器</span>
+            <span class="text-xs text-gray-400">▼</span>
+          </summary>
+          <div class="px-4 pb-4 pt-1 space-y-2.5 border-t border-purple-50 text-xs">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input id="filter-toggle" type="checkbox" checked class="rounded text-purple-500" />
+              <span class="text-gray-700 font-medium">啟用自動攔截不雅字眼</span>
+            </label>
+            <textarea id="bad-words-input" rows="3" class="w-full p-2 rounded-xl border border-purple-100 bg-white text-xs" placeholder="以逗號分隔自訂過濾詞..."></textarea>
+          </div>
+        </details>
+
+        <!-- 手風琴 3：色系與清空 -->
+        <details class="bg-white/80 rounded-2xl border border-purple-100 overflow-hidden">
+          <summary class="px-4 py-3 text-sm font-bold text-gray-700 cursor-pointer select-none flex justify-between items-center">
+            <span>🎨 外觀與畫布管理</span>
+            <span class="text-xs text-gray-400">▼</span>
+          </summary>
+          <div class="px-4 pb-4 pt-2 space-y-2.5 border-t border-purple-50 text-xs">
+            <select id="palette-select" class="w-full px-3 py-2 rounded-xl border border-purple-100 bg-white text-sm">
+              <option value="classic">馬卡龍經典綜合</option>
+              <option value="berry">莓果水蜜桃</option>
+              <option value="mint">薄荷蘇打汽水</option>
+              <option value="lavender">薰衣草芋泥</option>
+            </select>
+            <button id="clear-words-btn" class="w-full py-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 font-bold transition">
+              🗑️ 清空所有文字雲詞彙
+            </button>
+          </div>
+        </details>
+      </aside>
+
+      <!-- 右側文字雲主畫布 -->
+      <main class="flex-1 flex flex-col items-center justify-between p-4 md:p-6 overflow-hidden relative">
+        <div class="text-center z-10 max-w-3xl px-4">
+          <h2 id="canvas-topic-title" class="text-xl md:text-3xl font-bold text-gray-800 tracking-tight">
+            用三個詞形容你現在的心情？
+          </h2>
+          <p id="word-count-badge" class="text-xs text-purple-500 font-medium mt-1">目前共收集 0 則詞彙</p>
+        </div>
+
+        <div id="cloud-container" class="w-full flex-1 flex items-center justify-center overflow-hidden">
+          <svg id="word-cloud-svg" class="w-full h-full"></svg>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 放大 QR Code 燈箱 -->
+  <div id="qr-modal" style="display: none;" class="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-8 max-w-sm w-full text-center space-y-4 shadow-2xl">
+      <h3 class="text-lg font-bold text-gray-800">掃描 QR Code 參與互動</h3>
+      <div id="modal-qrcode-box" class="flex justify-center p-3 bg-white rounded-2xl border border-pink-100 mx-auto w-fit"></div>
+      <p id="modal-url-text" class="text-[11px] text-gray-400 break-all"></p>
+      <button id="close-qr-modal" class="w-full py-2.5 rounded-xl bg-purple-500 text-white font-bold text-sm">關閉視窗</button>
+    </div>
+  </div>
+
+  <!-- 懸浮提示 -->
+  <div id="toast" style="display: none;" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-gray-800/90 text-white text-xs font-medium shadow-lg"></div>
+
+  <!-- 0 延遲判斷觀眾端或主持人端（不等待外部 Firebase 腳本） -->
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const isJoinParam = params.get('join') === '1' || window.location.hash.includes('join');
+      const isHostForced = params.get('host') === '1';
+      const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+
+      window.__IS_AUDIENCE__ = !isHostForced && (isJoinParam || isMobileDevice);
+      if (window.__IS_AUDIENCE__) {
+        document.getElementById('audience-view').style.display = 'flex';
+        document.getElementById('host-view').style.display = 'none';
+      } else {
+        document.getElementById('audience-view').style.display = 'none';
+        document.getElementById('host-view').style.display = 'flex';
+      }
+    })();
+  </script>
+
+  <!-- Firebase Realtime Database 連線邏輯 -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getDatabase, ref, set, push, onValue, remove } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVIacONvAzKGHOJTOrhINKzsS6I-bSCy8",
+      authDomain: "macaron-cloud.firebaseapp.com",
+      databaseURL: "https://macaron-cloud-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "macaron-cloud",
+      storageBucket: "macaron-cloud.firebasestorage.app",
+      messagingSenderId: "1056914858037",
+      appId: "1:1056914858037:web:cf1c32544429db33e1917c"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    const APP_ID = "macaron-wordcloud-live";
+    const ROOM_ID = new URLSearchParams(window.location.search).get('r') || "main-room";
+    const BASE_PATH = `artifacts/${APP_ID}/public/data/${ROOM_ID}`;
+
+    const PALETTES = {
+      classic: ['#F472B6', '#A78BFA', '#34D399', '#FBBF24', '#60A5FA', '#FB923C'],
+      berry: ['#EC4899', '#F43F5E', '#FB7185', '#E879F9', '#C084FC'],
+      mint: ['#10B981', '#14B8A6', '#06B6D4', '#38BDF8', '#818CF8'],
+      lavender: ['#8B5CF6', '#A855F7', '#D946EF', '#EC4899', '#6366F1']
+    };
+
+    const DEFAULT_BAD_WORDS = [
+      '幹', '靠北', '靠腰', '媽的', '他媽', '白痴', '智障', '腦殘', '垃圾', '去死',
+      '賤人', '王八蛋', '畜生', '婊子', 'fuck', 'shit', 'bitch', 'asshole', 'dick'
+    ];
+
+    let state = {
+      topic: "用三個詞形容你現在的心情？",
+      limit: 3,
+      multiSubmit: true,
+      locked: false,
+      deleteMode: false,
+      palette: 'classic',
+      wordsMap: {},
+      filterEnabled: true,
+      badWords: [...DEFAULT_BAD_WORDS]
+    };
+
+    document.getElementById('bad-words-input').value = DEFAULT_BAD_WORDS.join(', ');
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2600);
+    }
+
+    function containsProfanity(text) {
+      if (!state.filterEnabled) return false;
+      const clean = text.toLowerCase().replace(/\s+/g, '');
+      return state.badWords.some(w => w && clean.includes(w.toLowerCase().trim()));
+    }
+
+    function getAudienceUrl() {
+      const base = window.location.origin + window.location.pathname;
+      return `${base}?join=1&r=${encodeURIComponent(ROOM_ID)}`;
+    }
+
+    function renderQRCodes() {
+      const url = getAudienceUrl();
+      ['qrcode-box', 'modal-qrcode-box'].forEach((id, idx) => {
+        const box = document.getElementById(id);
+        if (!box) return;
+        box.innerHTML = '';
+        new QRCode(box, {
+          text: url,
+          width: idx === 0 ? 156 : 220,
+          height: idx === 0 ? 156 : 220,
+          colorDark: "#4A4453",
+          colorLight: "#FFFFFF",
+          correctLevel: QRCode.CorrectLevel.L
+        });
+      });
+      document.getElementById('modal-url-text').textContent = url;
+    }
+
+    function renderAudienceInputs(count) {
+      const container = document.getElementById('aud-inputs-container');
+      if (container.children.length === count) return;
+      container.innerHTML = '';
+      for (let i = 1; i <= count; i++) {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = 20;
+        input.placeholder = `第 ${i} 個詞彙（選填）`;
+        input.className = 'w-full px-4 py-3 rounded-2xl border border-purple-100 bg-white/95 text-gray-800 text-sm focus:outline-none focus:border-pink-400';
+        container.appendChild(input);
+      }
+    }
+
+    function renderWordCloud() {
+      const container = document.getElementById('cloud-container');
+      const svgEl = document.getElementById('word-cloud-svg');
+      const width = container.clientWidth || 800;
+      const height = container.clientHeight || 500;
+
+      const entries = Object.entries(state.wordsMap);
+      const totalCount = entries.reduce((sum, [, v]) => sum + v, 0);
+      document.getElementById('word-count-badge').textContent = `目前共收集 ${totalCount} 則詞彙（${entries.length} 個不重複詞）`;
+
+      const svg = d3.select(svgEl);
+      svg.selectAll('*').remove();
+      if (entries.length === 0) return;
+
+      const maxVal = Math.max(...entries.map(([, v]) => v));
+      const minVal = Math.min(...entries.map(([, v]) => v));
+      const sizeScale = d3.scaleLinear()
+        .domain([minVal, maxVal === minVal ? maxVal + 1 : maxVal])
+        .range([24, Math.min(width, height) / 5.5]);
+
+      const colors = PALETTES[state.palette] || PALETTES.classic;
+      const wordsData = entries.map(([text, count], idx) => ({
+        text,
+        count,
+        size: sizeScale(count),
+        color: colors[idx % colors.length]
+      }));
+
+      d3.layout.cloud()
+        .size([width, height])
+        .words(wordsData)
+        .padding(10)
+        .rotate(() => (Math.random() > 0.75 ? (Math.random() > 0.5 ? 12 : -12) : 0))
+        .font("Noto Sans TC")
+        .fontWeight("700")
+        .fontSize(d => d.size)
+        .on("end", draw)
+        .start();
+
+      function draw(words) {
+        const g = svg
+          .attr("viewBox", `0 0 ${width} ${height}`)
+          .append("g")
+          .attr("transform", `translate(${width / 2},${height / 2})`);
+
+        g.selectAll("text")
+          .data(words)
+          .enter()
+          .append("text")
+          .attr("class", "word-item")
+          .style("font-size", d => `${d.size}px`)
+          .style("font-weight", "700")
+          .style("fill", d => d.color)
+          .attr("text-anchor", "middle")
+          .attr("transform", d => `translate(${d.x},${d.y}) rotate(${d.rotate})`)
+          .text(d => d.text)
+          .on("click", async (event, d) => {
+            if (!state.deleteMode) {
+              showToast(`「${d.text}」共出現 ${d.count} 次`);
+              return;
+            }
+            const nextMap = { ...state.wordsMap };
+            delete nextMap[d.text];
+            await set(ref(db, `${BASE_PATH}/words`), nextMap);
+            showToast(`已刪除「${d.text}」`);
+          });
+      }
+    }
+
+    // 啟動匿名登入並同步 Firebase
+    signInAnonymously(auth).then(() => {
+      const okHtml = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span>Firebase 已連線';
+      document.getElementById('host-status').innerHTML = okHtml;
+      document.getElementById('host-status').className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-600 font-medium flex items-center gap-1.5';
+      document.getElementById('aud-status').innerHTML = okHtml;
+      document.getElementById('aud-status').className = 'text-xs font-medium text-emerald-600 flex items-center gap-1.5';
+
+      // 監聽房間設定
+      onValue(ref(db, `${BASE_PATH}/settings`), (snap) => {
+        const val = snap.val();
+        if (!val) {
+          if (!window.__IS_AUDIENCE__) {
+            set(ref(db, `${BASE_PATH}/settings`), {
+              topic: state.topic,
+              limit: state.limit,
+              multiSubmit: state.multiSubmit,
+              locked: state.locked
+            });
+          }
+          return;
+        }
+        state.topic = val.topic || state.topic;
+        state.limit = Number(val.limit) || 3;
+        state.multiSubmit = val.multiSubmit !== false;
+        state.locked = Boolean(val.locked);
+
+        // 更新主持人 UI
+        document.getElementById('topic-input').value = state.topic;
+        document.getElementById('canvas-topic-title').textContent = state.topic;
+        document.getElementById('limit-select').value = String(state.limit);
+        document.getElementById('multi-submit-select').value = String(state.multiSubmit);
+        const lockBtn = document.getElementById('lock-room-btn');
+        lockBtn.textContent = state.locked ? '🔒 房間已鎖定' : '🔓 開放作答中';
+        lockBtn.className = state.locked
+          ? 'text-xs px-3 py-1.5 rounded-xl bg-rose-100 text-rose-700 font-bold transition'
+          : 'text-xs px-3 py-1.5 rounded-xl bg-purple-100 text-purple-700 hover:bg-purple-200 font-medium transition';
+
+        // 更新觀眾端 UI
+        document.getElementById('aud-topic').textContent = state.topic;
+        renderAudienceInputs(state.limit);
+        document.getElementById('aud-locked-banner').style.display = state.locked ? 'block' : 'none';
+        document.getElementById('aud-submit-btn').disabled = state.locked;
+        document.getElementById('aud-submit-btn').style.opacity = state.locked ? '0.5' : '1';
+      });
+
+      // 監聽詞彙統計
+      onValue(ref(db, `${BASE_PATH}/words`), (snap) => {
+        state.wordsMap = snap.val() || {};
+        if (!window.__IS_AUDIENCE__) renderWordCloud();
+      });
+
+      // 監聽新送出的詞彙佇列（由主持人端統一過濾與彙整）
+      if (!window.__IS_AUDIENCE__) {
+        onValue(ref(db, `${BASE_PATH}/inbox`), async (snap) => {
+          const inbox = snap.val();
+          if (!inbox) return;
+          const nextMap = { ...state.wordsMap };
+          let changed = false;
+          for (const [key, item] of Object.entries(inbox)) {
+            if (item && Array.isArray(item.words)) {
+              item.words.forEach(raw => {
+                const w = String(raw).trim();
+                if (w && !containsProfanity(w)) {
+                  nextMap[w] = (nextMap[w] || 0) + 1;
+                  changed = true;
+                }
+              });
+            }
+            await remove(ref(db, `${BASE_PATH}/inbox/${key}`));
+          }
+          if (changed) {
+            await set(ref(db, `${BASE_PATH}/words`), nextMap);
+          }
+        });
+      }
+    }).catch((err) => {
+      document.getElementById('host-status').textContent = '連線失敗，請檢查匿名登入';
+      document.getElementById('aud-status').textContent = '連線失敗';
+      console.error(err);
+    });
+
+    // 觀眾送出表單
+    document.getElementById('aud-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (state.locked) return;
+      if (!state.multiSubmit && localStorage.getItem(`submitted_${ROOM_ID}`) === '1') {
+        const fb = document.getElementById('aud-feedback');
+        fb.textContent = '主持人設定每台裝置僅限送出一次喔！';
+        fb.className = 'text-center text-sm font-medium py-2.5 px-4 rounded-xl bg-amber-50 text-amber-700';
+        fb.style.display = 'block';
+        return;
+      }
+
+      const inputs = Array.from(document.querySelectorAll('#aud-inputs-container input'));
+      const values = inputs.map(i => i.value.trim()).filter(Boolean);
+      const fb = document.getElementById('aud-feedback');
+
+      if (values.length === 0) {
+        fb.textContent = '請至少輸入一個詞彙再送出！';
+        fb.className = 'text-center text-sm font-medium py-2.5 px-4 rounded-xl bg-rose-50 text-rose-600';
+        fb.style.display = 'block';
+        return;
+      }
+
+      await push(ref(db, `${BASE_PATH}/inbox`), { words: values, ts: Date.now() });
+      localStorage.setItem(`submitted_${ROOM_ID}`, '1');
+      inputs.forEach(i => { i.value = ''; });
+      fb.textContent = '已成功送到大螢幕文字雲！🎉';
+      fb.className = 'text-center text-sm font-medium py-2.5 px-4 rounded-xl bg-emerald-50 text-emerald-600';
+      fb.style.display = 'block';
+    });
+
+    // 主持人設定事件綁定
+    function syncSettingsToFirebase() {
+      set(ref(db, `${BASE_PATH}/settings`), {
+        topic: state.topic,
+        limit: state.limit,
+        multiSubmit: state.multiSubmit,
+        locked: state.locked
+      });
+    }
+
+    document.getElementById('topic-input').addEventListener('input', (e) => {
+      state.topic = e.target.value;
+      document.getElementById('canvas-topic-title').textContent = state.topic;
+      syncSettingsToFirebase();
+    });
+
+    document.getElementById('limit-select').addEventListener('change', (e) => {
+      state.limit = Number(e.target.value);
+      syncSettingsToFirebase();
+    });
+
+    document.getElementById('multi-submit-select').addEventListener('change', (e) => {
+      state.multiSubmit = e.target.value === 'true';
+      syncSettingsToFirebase();
+    });
+
+    document.getElementById('lock-room-btn').addEventListener('click', () => {
+      state.locked = !state.locked;
+      syncSettingsToFirebase();
+    });
+
+    document.getElementById('delete-mode-btn').addEventListener('click', (e) => {
+      state.deleteMode = !state.deleteMode;
+      e.target.textContent = state.deleteMode ? '點擊刪除：開啟中' : '點擊刪除：關閉';
+      e.target.className = state.deleteMode
+        ? 'text-xs px-3 py-1.5 rounded-xl bg-rose-500 text-white font-bold transition'
+        : 'text-xs px-3 py-1.5 rounded-xl border border-rose-200 bg-white/80 text-rose-600 hover:bg-rose-50 font-medium transition';
+    });
+
+    document.getElementById('filter-toggle').addEventListener('change', (e) => {
+      state.filterEnabled = e.target.checked;
+    });
+
+    document.getElementById('bad-words-input').addEventListener('input', (e) => {
+      state.badWords = e.target.value.split(/[,，\n]/).map(s => s.trim()).filter(Boolean);
+    });
+
+    document.getElementById('palette-select').addEventListener('change', (e) => {
+      state.palette = e.target.value;
+      renderWordCloud();
+    });
+
+    document.getElementById('clear-words-btn').addEventListener('click', async () => {
+      await set(ref(db, `${BASE_PATH}/words`), {});
+      showToast('已清空文字雲');
+    });
+
+    document.getElementById('toggle-sidebar-btn').addEventListener('click', () => {
+      const sb = document.getElementById('sidebar');
+      sb.style.display = sb.style.display === 'none' ? 'block' : 'none';
+      setTimeout(renderWordCloud, 150);
+    });
+
+    document.getElementById('fullscreen-btn').addEventListener('click', () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+      else document.exitFullscreen();
+    });
+
+    document.getElementById('copy-link-btn').addEventListener('click', async () => {
+      await navigator.clipboard.writeText(getAudienceUrl());
+      showToast('已複製觀眾加入連結');
+    });
+
+    document.getElementById('zoom-qr-btn').addEventListener('click', () => {
+      document.getElementById('qr-modal').style.display = 'flex';
+    });
+
+    document.getElementById('close-qr-modal').addEventListener('click', () => {
+      document.getElementById('qr-modal').style.display = 'none';
+    });
+
+    renderAudienceInputs(3);
+    if (!window.__IS_AUDIENCE__) {
+      renderQRCodes();
+      window.addEventListener('resize', renderWordCloud);
+    }
+  </script>
+</body>
+</html>
