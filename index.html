@@ -9,15 +9,22 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/d3-cloud/1.2.7/d3.layout.cloud.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500;700&family=LXGW+WenKai+TC:wght@400;700&family=Zen+Maru+Gothic:wght@500;700&display=swap');
+    @font-face {
+      font-family: '内海フォントJP-Regular';
+      src: url('https://cdn.jsdelivr.net/gh/max32002/naikaifont@1.0/webfont/NaikaiFont-Regular.woff2') format('woff2'),
+           url('https://cdn.jsdelivr.net/gh/max32002/naikaifont@1.0/webfont/NaikaiFont-Regular.woff') format('woff');
+      font-weight: normal;
+      font-style: normal;
+      font-display: swap;
+    }
     :root {
-      --cute-panda-font: '星光小熊貓體', 'Starlight Little Panda', 'LXGW WenKai TC', 'Chiron GoRound TC', 'Zen Maru Gothic', '粉圓體', 'jf-openhuninn', 'PingFang TC', 'Microsoft JhengHei', cursive, sans-serif;
+      --naikai-font: '内海フォントJP-Regular', '内海フォントJP--Regular', 'NaikaiFont', 'NaikaiFont-Regular', sans-serif;
     }
     * {
-      font-family: var(--cute-panda-font) !important;
+      font-family: var(--naikai-font) !important;
     }
     body {
-      font-family: var(--cute-panda-font);
+      font-family: var(--naikai-font);
       background: linear-gradient(135deg, #FFD6E7 0%, #FFF3C4 35%, #D1FAE5 70%, #E9D5FF 100%);
       background-attachment: fixed;
       min-height: 100vh;
@@ -274,7 +281,7 @@
     const auth = getAuth(app);
     const db = getDatabase(app);
 
-    const CUTE_PANDA_FONT = "'星光小熊貓體', 'Starlight Little Panda', 'LXGW WenKai TC', 'Chiron GoRound TC', 'Zen Maru Gothic', '粉圓體', 'jf-openhuninn', cursive, sans-serif";
+    const NAIKAI_FONT = "'内海フォントJP-Regular', '内海フォントJP--Regular', 'NaikaiFont', 'NaikaiFont-Regular', sans-serif";
 
     // 主持人每次重新載入皆生成全新隨機房間代碼，確保紀錄與條碼刷新
     function generateFreshRoomId() {
@@ -420,8 +427,8 @@
         .words(wordsData)
         .padding(14)
         .rotate(() => (Math.random() > 0.78 ? (Math.random() > 0.5 ? 10 : -10) : 0))
-        .font(CUTE_PANDA_FONT)
-        .fontWeight("700")
+        .font(NAIKAI_FONT)
+        .fontWeight("normal")
         .fontSize(d => d.size)
         .on("end", draw)
         .start();
@@ -438,8 +445,8 @@
           .append("text")
           .attr("class", "word-item")
           .style("font-size", d => `${d.size}px`)
-          .style("font-family", CUTE_PANDA_FONT)
-          .style("font-weight", "700")
+          .style("font-family", NAIKAI_FONT)
+          .style("font-weight", "normal")
           .style("fill", d => d.color)
           .attr("text-anchor", "middle")
           .attr("transform", d => `translate(${d.x},${d.y}) rotate(${d.rotate})`)
@@ -492,7 +499,7 @@
         ctx.fillRect(0, 0, exportWidth, exportHeight);
 
         ctx.fillStyle = "#374151";
-        ctx.font = `bold 32px ${CUTE_PANDA_FONT}`;
+        ctx.font = `32px ${NAIKAI_FONT}`;
         ctx.textAlign = "center";
         ctx.fillText(state.topic, exportWidth / 2, 68);
 
@@ -509,14 +516,13 @@
       img.src = url;
     }
 
-    // 啟動匿名登入並同步雲端狀態（不顯示任何資料庫品牌名稱）
+    // 啟動匿名登入並同步雲端狀態
     signInAnonymously(auth).then(async () => {
       const okHtml = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span>即時同步中';
       document.getElementById('host-status').innerHTML = okHtml;
       document.getElementById('host-status').className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-50/90 text-emerald-600 font-medium flex items-center gap-1.5';
 
       if (!window.__IS_AUDIENCE__) {
-        // 主持人端：清除上一個舊房間資料，並將全域 activeRoomId 設為本次新房間
         const prevSnap = await get(ref(db, `${ROOT_DATA_PATH}/activeRoomId`));
         const prevRoomId = prevSnap.val();
         if (prevRoomId && prevRoomId !== ROOM_ID) {
@@ -536,17 +542,14 @@
           inbox: null
         });
 
-        // 當主持人重新整理或關閉頁面時，自動將本房間標記為已失效
         onDisconnect(ref(db, `${BASE_PATH}/active`)).set(false);
         onDisconnect(ref(db, `${ROOT_DATA_PATH}/activeRoomId`)).set(null);
 
-        // 監聽詞彙統計
         onValue(ref(db, `${BASE_PATH}/words`), (snap) => {
           state.wordsMap = snap.val() || {};
           renderWordCloud();
         });
 
-        // 監聽新送出的詞彙佇列
         onValue(ref(db, `${BASE_PATH}/inbox`), async (snap) => {
           const inbox = snap.val();
           if (!inbox) return;
@@ -569,13 +572,11 @@
           }
         });
       } else {
-        // 觀眾端：若網址無房間參數，直接判定場次無效
         if (!ROOM_ID) {
           setAudienceRoomExpired(true);
           return;
         }
 
-        // 監聽房間是否存在與 active 狀態（只要主持人刷新或離開，立即封鎖作答）
         onValue(ref(db, BASE_PATH), (snap) => {
           const roomData = snap.val();
           if (!roomData || roomData.active !== true || !roomData.settings) {
@@ -597,7 +598,6 @@
           document.getElementById('aud-submit-btn').style.opacity = state.locked ? '0.5' : '1';
         });
 
-        // 雙重保險：監聽全域 activeRoomId，若已切換至新房間也立即封鎖舊頁面作答
         onValue(ref(db, `${ROOT_DATA_PATH}/activeRoomId`), (snap) => {
           const currentActiveId = snap.val();
           if (currentActiveId !== ROOM_ID) {
@@ -620,7 +620,6 @@
       }
       if (state.locked) return;
 
-      // 送出前再次即時確認房間是否仍為有效狀態
       const activeSnap = await get(ref(db, `${BASE_PATH}/active`));
       if (activeSnap.val() !== true) {
         setAudienceRoomExpired(true);
@@ -739,6 +738,12 @@
 
     document.getElementById('close-qr-modal').addEventListener('click', () => {
       document.getElementById('qr-modal').style.display = 'none';
+    });
+
+    document.fonts.ready.then(() => {
+      if (!window.__IS_AUDIENCE__ && Object.keys(state.wordsMap).length > 0) {
+        renderWordCloud();
+      }
     });
 
     renderAudienceInputs(3);
