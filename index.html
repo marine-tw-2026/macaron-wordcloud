@@ -9,15 +9,22 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/d3-cloud/1.2.7/d3.layout.cloud.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500;700&family=LXGW+WenKai+TC:wght@400;700&family=Zen+Maru+Gothic:wght@500;700&display=swap');
+    :root {
+      --cute-panda-font: '星光小熊貓體', 'Starlight Little Panda', 'LXGW WenKai TC', 'Chiron GoRound TC', 'Zen Maru Gothic', '粉圓體', 'jf-openhuninn', 'PingFang TC', 'Microsoft JhengHei', cursive, sans-serif;
+    }
+    * {
+      font-family: var(--cute-panda-font) !important;
+    }
     body {
-      font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: var(--cute-panda-font);
       background: linear-gradient(135deg, #FFD6E7 0%, #FFF3C4 35%, #D1FAE5 70%, #E9D5FF 100%);
       background-attachment: fixed;
       min-height: 100vh;
       margin: 0;
       overflow-x: hidden;
       color: #4A4453;
+      letter-spacing: 0.03em;
     }
     .glass-panel {
       background: rgba(255, 255, 255, 0.65);
@@ -51,8 +58,8 @@
       <!-- 房間已失效／已刷新提示橫幅 -->
       <div id="aud-expired-banner" style="display: none;" class="bg-amber-50/95 border border-amber-200 text-amber-800 rounded-2xl p-5 text-center space-y-2">
         <div class="text-2xl">🔄</div>
-        <p class="text-sm font-bold">此互動場次已結束</p>
-        <p class="text-xs text-amber-700 leading-relaxed">若要繼續參與，請再次掃描最新 QR Code！</p>
+        <p class="text-sm font-bold">此互動場次已結束或已刷新</p>
+        <p class="text-xs text-amber-700 leading-relaxed">主持人已重新整理頁面並更新條碼，請重新掃描大螢幕上的最新 QR Code 參與！</p>
       </div>
 
       <div id="aud-active-area" class="space-y-5">
@@ -117,7 +124,7 @@
         <div class="bg-white/80 rounded-2xl p-4 shadow-sm border border-white text-center space-y-2.5">
           <div class="flex items-center justify-between px-1">
             <span class="text-xs font-bold text-pink-500 tracking-wide">📱 觀眾掃描加入</span>
-            <span id="room-code-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-purple-50 text-purple-500"></span>
+            <span id="room-code-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-purple-50 text-purple-500"></span>
           </div>
           <div id="qrcode-box" class="flex justify-center p-2.5 bg-white rounded-xl mx-auto w-fit border border-pink-100"></div>
           <div class="flex gap-2 justify-center pt-1">
@@ -267,6 +274,8 @@
     const auth = getAuth(app);
     const db = getDatabase(app);
 
+    const CUTE_PANDA_FONT = "'星光小熊貓體', 'Starlight Little Panda', 'LXGW WenKai TC', 'Chiron GoRound TC', 'Zen Maru Gothic', '粉圓體', 'jf-openhuninn', cursive, sans-serif";
+
     // 主持人每次重新載入皆生成全新隨機房間代碼，確保紀錄與條碼刷新
     function generateFreshRoomId() {
       const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
@@ -396,7 +405,7 @@
       const minVal = Math.min(...entries.map(([, v]) => v));
       const sizeScale = d3.scaleLinear()
         .domain([minVal, maxVal === minVal ? maxVal + 1 : maxVal])
-        .range([26, Math.min(width, height) / 5.2]);
+        .range([28, Math.min(width, height) / 5.0]);
 
       const colors = PALETTES[state.palette] || PALETTES.classic;
       const wordsData = entries.map(([text, count], idx) => ({
@@ -409,9 +418,9 @@
       d3.layout.cloud()
         .size([width, height])
         .words(wordsData)
-        .padding(12)
+        .padding(14)
         .rotate(() => (Math.random() > 0.78 ? (Math.random() > 0.5 ? 10 : -10) : 0))
-        .font("Noto Sans TC")
+        .font(CUTE_PANDA_FONT)
         .fontWeight("700")
         .fontSize(d => d.size)
         .on("end", draw)
@@ -429,7 +438,7 @@
           .append("text")
           .attr("class", "word-item")
           .style("font-size", d => `${d.size}px`)
-          .style("font-family", "'Noto Sans TC', sans-serif")
+          .style("font-family", CUTE_PANDA_FONT)
           .style("font-weight", "700")
           .style("fill", d => d.color)
           .attr("text-anchor", "middle")
@@ -483,7 +492,7 @@
         ctx.fillRect(0, 0, exportWidth, exportHeight);
 
         ctx.fillStyle = "#374151";
-        ctx.font = "bold 32px 'Noto Sans TC', sans-serif";
+        ctx.font = `bold 32px ${CUTE_PANDA_FONT}`;
         ctx.textAlign = "center";
         ctx.fillText(state.topic, exportWidth / 2, 68);
 
