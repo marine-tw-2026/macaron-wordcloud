@@ -417,7 +417,7 @@
       const minVal = Math.min(...entries.map(([, v]) => v));
       const sizeScale = d3.scaleLinear()
         .domain([minVal, maxVal === minVal ? maxVal + 1 : maxVal])
-        .range([42, Math.min(width, height) / 3.4]);
+        .range([56, Math.min(width, height) / 3.0]);
 
       const colors = PALETTES[state.palette] || PALETTES.classic;
       const wordsData = entries.map(([text, count], idx) => ({
